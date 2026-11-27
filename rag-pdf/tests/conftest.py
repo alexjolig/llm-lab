@@ -12,7 +12,7 @@ import string
 import pytest
 
 from config import settings
-from rag import vector_store
+from rag import ollama_client, vector_store
 
 
 def fake_embed(texts: list[str], prefix: str = "") -> list[list[float]]:
@@ -45,7 +45,7 @@ def tmp_config(tmp_path, monkeypatch):
 @pytest.fixture
 def fake_embeddings(monkeypatch):
     """Replace the embedding call used by the vector store with fake_embed."""
-    monkeypatch.setattr(vector_store, "embed", fake_embed)
+    monkeypatch.setattr(ollama_client.ollama, "embed", fake_embed)
     return fake_embed
 
 

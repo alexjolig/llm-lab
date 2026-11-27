@@ -63,4 +63,6 @@ records which embedding model built it; `chat.py`/`ingest.py` refuse to run on a
 - `ingest.py` – fetch pages → chunk → embed → store (incremental sync)
 - `chat.py` – interactive question/answer loop with sources
 - `rag/confluence_client.py` – Confluence REST API (CQL search + pagination) and HTML → text
-- `rag/chunking.py`, `rag/vector_store.py`, `rag/ollama_client.py` – building blocks
+- `rag/chunking.py`, `rag/vector_store.py`, `rag/ollama_client.py` – service-specific building blocks
+- Generic parts (settings base class, Ollama client, ChromaDB store, text splitting, chat loop)
+  come from [`shared-tools`](../shared-tools/README.md), installed as an editable path dependency

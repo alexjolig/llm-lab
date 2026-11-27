@@ -5,6 +5,9 @@ This is the "retrieval + generation" half of RAG. For every question:
     2. Augment:  put those chunks into the prompt as context.
     3. Generate: let the LLM answer using that context, and show the source pages.
 
+The loop itself lives in `shared_tools.chat`; this file only defines how page chunks
+are labelled in the prompt and how sources are listed.
+
 Usage:
     uv run python chat.py
 Type 'exit' or 'quit' to leave, 'clear' to reset the conversation history.
@@ -12,8 +15,9 @@ Type 'exit' or 'quit' to leave, 'clear' to reset the conversation history.
 
 from config import settings
 from ingest import ingest
-from rag.ollama_client import chat_stream
-from rag.vector_store import check_embedding_model, get_collection, search
+from rag.ollama_client import ollama
+from rag.vector_store import store
+from shared_tools.chat import run_chat
 
 
 def build_context(hits: list[dict]) -> str:
@@ -32,68 +36,15 @@ def format_sources(hits: list[dict]) -> str:
 
 
 def main() -> None:
-    # --- Setup ---------------------------------------------------------------
-    # Open the vector collection and verify the embedding model matches config.
-    collection = get_collection()
-    check_embedding_model(collection)
-
-    # First run convenience: if nothing has been indexed yet, fetch and index pages now.
-    if collection.count() == 0:
-        print("Vector store is empty - indexing Confluence pages first.")
-        ingest()
-
-    # Conversation memory: alternating user/assistant messages from earlier turns,
-    # so follow-up questions like "and who approves it?" make sense.
-    history: list[dict] = []
-    print(f"Chatting with {settings.chat_model}. Ask about your Confluence pages ('exit' to quit, 'clear' to reset).\n")
-
-    # --- Chat loop -----------------------------------------------------------
-    while True:
-        # Read the user's question; Ctrl+D / Ctrl+C exits cleanly.
-        try:
-            question = input("You: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            break
-
-        # Handle empty input and the special commands.
-        if not question:
-            continue
-        if question.lower() in {"exit", "quit"}:
-            break
-        if question.lower() == "clear":
-            history.clear()
-            print("History cleared.\n")
-            continue
-
-        # Step 1 - Retrieve: get the top_k chunks most relevant to the question.
-        hits = search(collection, question, k=settings.top_k)
-
-        # Step 2 - Augment: build the prompt = system instructions + past turns
-        # + the current question together with the retrieved context.
-        user_msg = f"Context:\n{build_context(hits)}\n\nQuestion: {question}"
-        messages = [{"role": "system", "content": settings.system_prompt}, *history, {"role": "user", "content": user_msg}]
-
-        # Step 3 - Generate: stream the answer to the terminal as it's produced,
-        # while also collecting the full text to store in the history.
-        print("Assistant: ", end="", flush=True)
-        answer = ""
-        for token in chat_stream(messages):
-            answer += token
-            print(token, end="", flush=True)
-        print()
-
-        # Show which Confluence pages the context came from, with links,
-        # so the user can verify the answer in Confluence.
-        if settings.show_sources and hits:
-            print(format_sources(hits))
-        print()
-
-        # Update conversation memory. We store the plain question (not the large
-        # injected context) to keep the prompt small, then keep only the last
-        # chat_history_turns question/answer pairs (2 messages per turn).
-        history += [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
-        history = history[-2 * settings.chat_history_turns :] if settings.chat_history_turns else []
+    run_chat(
+        settings,
+        store,
+        ingest=ingest,
+        generate=ollama.chat_stream,
+        build_context=build_context,
+        format_sources=format_sources,
+        corpus="Confluence pages",
+    )
 
 
 # Run the chat only when this file is executed directly.

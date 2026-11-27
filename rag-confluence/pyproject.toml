@@ -4,11 +4,14 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "beautifulsoup4>=4.15.0",
-    "chromadb>=1.5.9",
-    "ollama>=0.6.3",
     "pydantic-settings>=2.16.3",
     "requests>=2.34.2",
+    "shared-tools",
 ]
+
+[tool.uv.sources]
+# Shared RAG building blocks from this repo, installed in editable mode.
+shared-tools = { path = "../shared-tools", editable = true }
 
 [tool.pytest.ini_options]
 # Run tests from tests/ and make the project root importable (config, rag, ingest, chat).

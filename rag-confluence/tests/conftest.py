@@ -13,7 +13,7 @@ import pytest
 from pydantic import SecretStr
 
 from config import settings
-from rag import vector_store
+from rag import ollama_client, vector_store
 from rag.confluence_client import ConfluencePage
 
 
@@ -63,7 +63,7 @@ def tmp_config(tmp_path, monkeypatch):
 @pytest.fixture
 def fake_embeddings(monkeypatch):
     """Replace the embedding call used by the vector store with fake_embed."""
-    monkeypatch.setattr(vector_store, "embed", fake_embed)
+    monkeypatch.setattr(ollama_client.ollama, "embed", fake_embed)
     return fake_embed
 
 

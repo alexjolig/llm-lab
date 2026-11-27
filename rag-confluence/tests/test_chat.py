@@ -1,4 +1,7 @@
-"""Tests for chat.py: prompt building and the interactive loop (input and LLM are mocked)."""
+"""Tests for chat.py: Confluence-specific prompt/source formatting and wiring into the shared loop.
+
+The loop itself (history, commands, exiting) is tested in shared-tools.
+"""
 
 import re
 
@@ -6,7 +9,7 @@ import pytest
 
 import chat
 from config import settings
-from rag import vector_store
+from rag import ollama_client, vector_store
 from rag.chunking import Chunk
 
 
@@ -65,7 +68,7 @@ def run_chat(monkeypatch, capsys):
             yield from re.findall(r"\S+\s*", reply)  # stream word by word, keeping spaces
 
         monkeypatch.setattr("builtins.input", fake_input)
-        monkeypatch.setattr(chat, "chat_stream", fake_chat_stream)
+        monkeypatch.setattr(ollama_client.ollama, "chat_stream", fake_chat_stream)
         chat.main()
         return capsys.readouterr().out, sent
 
@@ -82,53 +85,6 @@ def test_question_retrieves_context_and_prints_answer_and_sources(indexed, run_c
     assert '[Page: "Leave Policy"]' in messages[-1]["content"]
     assert "Assistant: You get 20 days." in out
     assert "  - Leave Policy: https://wiki.example.com/1" in out
-
-
-def test_sources_hidden_when_disabled(indexed, run_chat, monkeypatch):
-    monkeypatch.setattr(settings, "show_sources", False)
-    out, _ = run_chat(["question", "quit"])
-    assert "Sources:" not in out
-
-
-def test_history_carries_plain_questions_and_answers(indexed, run_chat):
-    _, sent = run_chat(["first question", "second question"])
-
-    second_call = sent[1]
-    assert [m["role"] for m in second_call] == ["system", "user", "assistant", "user"]
-    assert second_call[1]["content"] == "first question"
-    assert second_call[2]["content"] == "You get 20 days."
-
-
-def test_history_is_trimmed_to_configured_turns(indexed, run_chat, monkeypatch):
-    monkeypatch.setattr(settings, "chat_history_turns", 1)
-    _, sent = run_chat(["q1", "q2", "q3"])
-    assert [m["role"] for m in sent[2]] == ["system", "user", "assistant", "user"]
-    assert sent[2][1]["content"] == "q2"
-
-
-def test_history_disabled_when_zero_turns(indexed, run_chat, monkeypatch):
-    monkeypatch.setattr(settings, "chat_history_turns", 0)
-    _, sent = run_chat(["q1", "q2"])
-    assert len(sent[1]) == 2
-
-
-def test_clear_command_resets_history(indexed, run_chat):
-    out, sent = run_chat(["q1", "clear", "q2"])
-    assert "History cleared." in out
-    assert len(sent[1]) == 2
-
-
-def test_empty_input_is_ignored(indexed, run_chat):
-    _, sent = run_chat(["", "   ", "exit"])
-    assert sent == []
-
-
-def test_keyboard_interrupt_exits_cleanly(indexed, monkeypatch):
-    def raise_interrupt(prompt=""):
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr("builtins.input", raise_interrupt)
-    chat.main()
 
 
 def test_empty_store_triggers_ingest(collection, run_chat, monkeypatch):

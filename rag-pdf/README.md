@@ -47,4 +47,6 @@ which embedding model built it; `chat.py`/`ingest.py` refuse to run on a mismatc
 - `config.py` – all settings
 - `ingest.py` – load PDFs → chunk → embed → store
 - `chat.py` – interactive question/answer loop with sources
-- `rag/chunking.py`, `rag/vector_store.py`, `rag/ollama_client.py` – building blocks
+- `rag/chunking.py`, `rag/vector_store.py`, `rag/ollama_client.py` – service-specific building blocks
+- Generic parts (settings base class, Ollama client, ChromaDB store, text splitting, chat loop)
+  come from [`shared-tools`](../shared-tools/README.md), installed as an editable path dependency

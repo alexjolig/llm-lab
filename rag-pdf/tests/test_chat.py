@@ -1,4 +1,7 @@
-"""Tests for chat.py: prompt building and the interactive loop (input and LLM are mocked)."""
+"""Tests for chat.py: PDF-specific prompt/source formatting and wiring into the shared loop.
+
+The loop itself (history, commands, exiting) is tested in shared-tools.
+"""
 
 import re
 
@@ -6,7 +9,7 @@ import pytest
 
 import chat
 from config import settings
-from rag import vector_store
+from rag import ollama_client, vector_store
 from rag.chunking import Chunk
 
 
@@ -20,6 +23,16 @@ def test_build_context_labels_and_separates_chunks():
 
 def test_build_context_empty():
     assert chat.build_context([]) == ""
+
+
+def test_format_sources_dedupes_and_sorts():
+    hits = [
+        {"source": "b.pdf", "page": 2},
+        {"source": "a.pdf", "page": 9},
+        {"source": "b.pdf", "page": 2},
+        {"source": "a.pdf", "page": 3},
+    ]
+    assert chat.format_sources(hits) == "Sources: a.pdf p.3, a.pdf p.9, b.pdf p.2"
 
 
 @pytest.fixture
@@ -54,7 +67,7 @@ def run_chat(monkeypatch, capsys):
             yield from re.findall(r"\S+\s*", reply)  # stream word by word, keeping spaces
 
         monkeypatch.setattr("builtins.input", fake_input)
-        monkeypatch.setattr(chat, "chat_stream", fake_chat_stream)
+        monkeypatch.setattr(ollama_client.ollama, "chat_stream", fake_chat_stream)
         chat.main()
         return capsys.readouterr().out, sent
 
@@ -68,60 +81,11 @@ def test_question_retrieves_context_and_prints_answer_and_sources(indexed, run_c
     assert len(sent) == 1
     messages = sent[0]
     assert messages[0] == {"role": "system", "content": settings.system_prompt}
-    assert messages[-1]["role"] == "user"
     assert "Question: How long is a match?" in messages[-1]["content"]
     assert "[rules.pdf, page 30]" in messages[-1]["content"]
+    assert "Ask about your PDFs" in out
     assert "Assistant: It lasts 90 minutes." in out
     assert "Sources: rules.pdf p.30, rules.pdf p.50" in out
-
-
-def test_sources_hidden_when_disabled(indexed, run_chat, monkeypatch):
-    monkeypatch.setattr(settings, "show_sources", False)
-    out, _ = run_chat(["question", "quit"])
-    assert "Sources:" not in out
-
-
-def test_history_carries_plain_questions_and_answers(indexed, run_chat):
-    _, sent = run_chat(["first question", "second question"])
-
-    second_call = sent[1]
-    # system + previous user + previous assistant + new user
-    assert [m["role"] for m in second_call] == ["system", "user", "assistant", "user"]
-    assert second_call[1]["content"] == "first question"  # stored without injected context
-    assert second_call[2]["content"] == "It lasts 90 minutes."  # full streamed answer
-
-
-def test_history_is_trimmed_to_configured_turns(indexed, run_chat, monkeypatch):
-    monkeypatch.setattr(settings, "chat_history_turns", 1)
-    _, sent = run_chat(["q1", "q2", "q3"])
-    # Only the last turn (q2 + its answer) is kept when asking q3; q1 is dropped.
-    assert [m["role"] for m in sent[2]] == ["system", "user", "assistant", "user"]
-    assert sent[2][1]["content"] == "q2"
-
-
-def test_history_disabled_when_zero_turns(indexed, run_chat, monkeypatch):
-    monkeypatch.setattr(settings, "chat_history_turns", 0)
-    _, sent = run_chat(["q1", "q2"])
-    assert len(sent[1]) == 2  # just system + current question
-
-
-def test_clear_command_resets_history(indexed, run_chat):
-    out, sent = run_chat(["q1", "clear", "q2"])
-    assert "History cleared." in out
-    assert len(sent) == 2
-    assert len(sent[1]) == 2
-
-
-def test_empty_input_is_ignored(indexed, run_chat):
-    _, sent = run_chat(["", "   ", "exit"])
-    assert sent == []
-
-
-def test_keyboard_interrupt_exits_cleanly(indexed, monkeypatch):
-    def raise_interrupt(prompt=""):
-        raise KeyboardInterrupt
-    monkeypatch.setattr("builtins.input", raise_interrupt)
-    chat.main()  # must return without raising
 
 
 def test_empty_store_triggers_ingest(collection, run_chat, monkeypatch):
@@ -129,7 +93,7 @@ def test_empty_store_triggers_ingest(collection, run_chat, monkeypatch):
     monkeypatch.setattr(chat, "ingest", lambda: calls.append(True))
     out, _ = run_chat(["exit"])
     assert calls == [True]
-    assert "Vector store is empty" in out
+    assert "Vector store is empty - indexing PDFs first." in out
 
 
 def test_main_refuses_on_embedding_model_mismatch(indexed, monkeypatch):

@@ -16,3 +16,5 @@ chroma_db/
 
 # Local environment overrides (may contain secrets); commit .env.example instead
 .env
+
+.idea
