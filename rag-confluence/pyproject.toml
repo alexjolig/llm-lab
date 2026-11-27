@@ -1,0 +1,22 @@
+[project]
+name = "rag-confluence"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "chromadb>=1.5.9",
+    "ollama>=0.6.3",
+    "pydantic-settings>=2.16.3",
+    "requests>=2.34.2",
+]
+
+[tool.pytest.ini_options]
+# Run tests from tests/ and make the project root importable (config, rag, ingest, chat).
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]

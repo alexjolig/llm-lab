@@ -1,0 +1,18 @@
+# Repo-wide ignores (patterns apply inside every service folder)
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local vector databases / generated indexes
+chroma_db/
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Local environment overrides (may contain secrets); commit .env.example instead
+.env
