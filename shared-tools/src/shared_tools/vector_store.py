@@ -30,11 +30,13 @@ class VectorStore:
         """
         return chromadb.PersistentClient(path=str(self.settings.chroma_persist_dir))
 
-    def get_collection(self, reset: bool = False):
+    def get_collection(self, reset: bool = False, create: bool = True):
         """Return the collection that holds our chunks, creating it if needed.
 
         Args:
-            reset: if True, delete the existing collection first (full re-index).
+            reset:  if True, delete the existing collection first (full re-index).
+            create: if False, return None instead of creating a missing collection
+                    (for read-only consumers of an index built by another service).
         """
         client = self._client()
         name = self.settings.chroma_collection_name
@@ -52,6 +54,8 @@ class VectorStore:
         existing = {c.name if hasattr(c, "name") else c for c in client.list_collections()}
         if name in existing:
             return client.get_collection(name)
+        if not create:
+            return None
 
         # Otherwise create a new, empty collection.
         return client.create_collection(

@@ -1,6 +1,6 @@
 # shared-tools
 
-RAG building blocks shared by the services in this repo (`rag-pdf`, `rag-confluence`).
+Building blocks shared by the services in this repo (`rag-pdf`, `rag-confluence`, `llm-with-tools`).
 Nothing here knows about a specific document source: each service passes in its own
 settings and source-specific formatting.
 

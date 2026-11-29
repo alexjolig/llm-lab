@@ -8,6 +8,7 @@ Each service folder is an independent project with its own `pyproject.toml`,
 |---|---|
 | [`rag-pdf/`](rag-pdf/README.md) | Chat with PDFs locally: Ollama (`llama3.1:8b` + `nomic-embed-text`) and ChromaDB |
 | [`rag-confluence/`](rag-confluence/README.md) | Same RAG chat, but over Confluence pages fetched via the REST API |
+| [`llm-with-tools/`](llm-with-tools/README.md) | LangChain + LangGraph agent with tools: search PDFs, search Confluence, current date/time, add numbers |
 
 | Library | Description |
 |---|---|

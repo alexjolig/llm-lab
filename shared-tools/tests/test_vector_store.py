@@ -39,6 +39,15 @@ def test_reset_on_missing_collection_does_not_fail(store):
     assert store.get_collection(reset=True).count() == 0
 
 
+def test_get_collection_without_create_returns_none_when_missing(store):
+    assert store.get_collection(create=False) is None
+
+
+def test_get_collection_without_create_opens_existing(store, collection):
+    _add(store, collection)
+    assert store.get_collection(create=False).count() == 3
+
+
 def test_check_embedding_model_passes_when_matching(store, collection):
     store.check_embedding_model(collection)  # should not raise
 
